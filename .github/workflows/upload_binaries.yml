@@ -42,13 +42,7 @@ jobs:
 
       - name: Create Package
         run: |
-          mkdir stockfish
-
-      - name: Download wiki
-        run: |
-          git clone https://github.com/official-stockfish/Stockfish.wiki.git wiki
-          rm -rf wiki/.git
-          mv wiki stockfish/
+          mkdir brilliantfish
 
       - name: Copy files
         env:
@@ -57,28 +51,28 @@ jobs:
         run: |
           mv "$SIMPLE_NAME $BINARIES" stockfish-workflow
           cd stockfish-workflow
-          cp -r src ../stockfish/
-          cp -r scripts ../stockfish/
-          cp stockfish-$NAME-$BINARY$EXT ../stockfish/
-          cp "Top CPU Contributors.txt" ../stockfish/
-          cp Copying.txt ../stockfish/
-          cp AUTHORS ../stockfish/
-          cp CITATION.cff ../stockfish/
-          cp README.md ../stockfish/
-          cp CONTRIBUTING.md ../stockfish/
+          cp -r src ../brilliantfish/
+          cp -r scripts ../brilliantfish/
+          cp stockfish-$NAME-$BINARY$EXT ../brilliantfish/brilliantfish-$NAME-$BINARY$EXT
+          cp "Top CPU Contributors.txt" ../brilliantfish/
+          cp Copying.txt ../brilliantfish/
+          cp AUTHORS ../brilliantfish/
+          cp CITATION.cff ../brilliantfish/
+          cp README.md ../brilliantfish/
+          cp CONTRIBUTING.md ../brilliantfish/
 
       - name: Create tar
         if: ${{ startsWith(matrix.config.archive_ext, 'tar') }}
         env:
           ARCHIVE_EXT: ${{ matrix.config.archive_ext }}
         run: |
-          chmod +x ./stockfish/stockfish-$NAME-$BINARY$EXT
-          tar -cavf "stockfish-$NAME-$BINARY.$ARCHIVE_EXT" stockfish
+          chmod +x ./brilliantfish/brilliantfish-$NAME-$BINARY$EXT
+          tar -cavf "brilliantfish-$NAME-$BINARY.$ARCHIVE_EXT" brilliantfish
 
       - name: Create zip
         if: ${{ matrix.config.archive_ext == 'zip' }}
         run: |
-          zip -r stockfish-$NAME-$BINARY.zip stockfish
+          zip -r brilliantfish-$NAME-$BINARY.zip brilliantfish
 
       - name: Upload Draft Release Asset
         if: inputs.release_tag != ''
@@ -87,5 +81,5 @@ jobs:
           tag_name: ${{ inputs.release_tag }}
           draft: true
           prerelease: ${{ inputs.release_prerelease }}
-          files: stockfish-${{ matrix.config.simple_name }}-${{ matrix.binaries }}.${{ matrix.config.archive_ext }}
+          files: brilliantfish-${{ matrix.config.simple_name }}-${{ matrix.binaries }}.${{ matrix.config.archive_ext }}
           token: ${{ secrets.token }}
