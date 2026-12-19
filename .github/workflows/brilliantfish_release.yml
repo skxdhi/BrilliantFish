@@ -1,0 +1,136 @@
+name: BrilliantFish Release
+
+# Builds BrilliantFish for every supported platform and publishes the zips and
+# tarballs (brilliantfish-<os>-<arch>.zip / .tar.gz) as a DRAFT release on this
+# repository. Run it from the Actions tab: "BrilliantFish Release" -> "Run workflow".
+# Review the draft under Releases, then press "Publish release".
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag, for example bf_1.0 (letters, digits, dots, dashes, underscores)
+        required: true
+        type: string
+      release_title:
+        description: Release title, for example BrilliantFish 1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  Matrix:
+    runs-on: ubuntu-slim
+    outputs:
+      universal_matrix: ${{ steps.set-universal-matrix.outputs.universal_matrix }}
+      arm_matrix: ${{ steps.set-arm-matrix.outputs.arm_matrix }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - id: set-universal-matrix
+        run: |
+          UNIVERSAL_MATRIX=$(jq -c '.' .github/ci/universal_matrix.json)
+          echo "UNIVERSAL_MATRIX=$UNIVERSAL_MATRIX" >> $GITHUB_OUTPUT
+      - id: set-arm-matrix
+        run: |
+          ARM_MATRIX=$(jq -c '.' .github/ci/arm_matrix.json)
+          echo "ARM_MATRIX=$ARM_MATRIX" >> $GITHUB_OUTPUT
+
+  ReleaseDraft:
+    runs-on: ubuntu-slim
+    needs: [Matrix]
+    outputs:
+      release_tag: ${{ steps.release_metadata.outputs.release_tag }}
+    permissions:
+      contents: write # For creating the release tag and draft
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.ref }}
+
+      - name: Validate release request
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TITLE: ${{ inputs.release_title }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo 'release_tag may only contain letters, digits, dots, dashes and underscores.'
+            exit 1
+          fi
+
+          if [[ -z "$RELEASE_TITLE" ]]; then
+            echo 'release_title is required.'
+            exit 1
+          fi
+
+      - name: Compute release metadata
+        id: release_metadata
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: echo "release_tag=$RELEASE_TAG" >> $GITHUB_OUTPUT
+
+      - name: Ensure release does not already exist
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: gh release view "$RELEASE_TAG" >/dev/null 2>&1 && { echo 'Release already exists for this tag.'; exit 1; } || true
+
+      - name: Ensure git tag does not already exist
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: gh api "repos/$REPOSITORY/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1 && { echo 'Tag already exists.'; exit 1; } || true
+
+      - name: Create release tag
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: gh api "repos/$REPOSITORY/git/refs" -f ref="refs/tags/$RELEASE_TAG" -f sha="$RELEASE_SHA"
+
+      - name: Create draft release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TITLE: ${{ inputs.release_title }}
+        run: gh release create "$RELEASE_TAG" --draft --title "$RELEASE_TITLE" --notes ''
+
+  UniversalCompilation:
+    needs: [Matrix]
+    uses: ./.github/workflows/universal_compilation.yml
+
+  ARMCompilation:
+    needs: [Matrix]
+    uses: ./.github/workflows/arm_compilation.yml
+    with:
+      matrix: ${{ needs.Matrix.outputs.arm_matrix }}
+
+  Binaries:
+    needs: [ReleaseDraft, Matrix, UniversalCompilation]
+    uses: ./.github/workflows/upload_binaries.yml
+    with:
+      matrix: ${{ needs.Matrix.outputs.universal_matrix }}
+      release_tag: ${{ needs.ReleaseDraft.outputs.release_tag }}
+      release_prerelease: false
+    permissions:
+      contents: write # For uploading release assets
+    secrets:
+      token: ${{ secrets.GITHUB_TOKEN }}
+
+  ARMBinaries:
+    needs: [ReleaseDraft, Matrix, ARMCompilation]
+    uses: ./.github/workflows/upload_binaries.yml
+    with:
+      matrix: ${{ needs.Matrix.outputs.arm_matrix }}
+      release_tag: ${{ needs.ReleaseDraft.outputs.release_tag }}
+      release_prerelease: false
+    permissions:
+      contents: write # For uploading release assets
+    secrets:
+      token: ${{ secrets.GITHUB_TOKEN }}
