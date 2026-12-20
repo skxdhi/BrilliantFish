@@ -20,7 +20,10 @@
 #include <algorithm>
 #include <climits>
 #include <memory>
+#include <optional>
+#include <string>
 
+#include "misc.h"
 #include "movegen.h"
 #include "position.h"
 #include "uci.h"
