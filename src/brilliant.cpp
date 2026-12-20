@@ -21,7 +21,6 @@
 #include <climits>
 #include <memory>
 #include <optional>
-#include <string>
 
 #include "misc.h"
 #include "movegen.h"
