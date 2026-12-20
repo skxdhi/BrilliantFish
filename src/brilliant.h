@@ -35,9 +35,14 @@
 
 #include <vector>
 
-#include "position.h"
 #include "search.h"
 #include "types.h"
+
+namespace Stockfish {
+
+class Position;
+
+}  // namespace Stockfish
 
 namespace Stockfish::Brilliant {
 
