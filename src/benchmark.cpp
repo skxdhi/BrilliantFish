@@ -430,6 +430,9 @@ std::vector<std::string> setup_bench(const std::string& currentFen, std::istream
 
     list.emplace_back("setoption name Threads value " + threads);
     list.emplace_back("setoption name Hash value " + ttSize);
+    // The bench signature measures the base search, so it is taken with BrilliantFish's
+    // brilliant-move mode off (it searches every root move and changes the node count).
+    list.emplace_back("setoption name Brilliant Mode value false");
     list.emplace_back("ucinewgame");
 
     for (const std::string& fen : fens)
